@@ -14,6 +14,7 @@ TRUSTED_COMMANDS = {
     "apt-get": ("/usr/bin/apt-get",),
     "lsof": ("/usr/sbin/lsof", "/usr/bin/lsof"),
     "scutil": ("/usr/sbin/scutil", "/usr/bin/scutil"),
+    "socketfilterfw": ("/usr/libexec/ApplicationFirewall/socketfilterfw",),
     "ss": ("/usr/bin/ss", "/bin/ss"),
     "sshd": ("/usr/sbin/sshd",),
     "ufw": ("/usr/sbin/ufw", "/usr/bin/ufw"),
@@ -75,7 +76,11 @@ def platform_check() -> Finding:
 def firewall_check() -> Finding:
     system = platform.system()
     if system == "Darwin":
-        result = query(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"])
+        command = trusted_command("socketfilterfw")
+        if not command:
+            return Finding("firewall", "high", "unknown", "No trusted socketfilterfw executable found", None,
+                           "Review the macOS application firewall in System Settings > Network > Firewall.")
+        result = query([command, "--getglobalstate"])
         match = re.search(r"\bstate\s*=\s*([01])\b", result.stdout, re.I)
         enabled = match.group(1) == "1" if result.ok and match else None
         guidance = "Review the macOS application firewall in System Settings > Network > Firewall."
@@ -183,7 +188,7 @@ CHECKS = {
 
 
 def run_all(names=None) -> List[Finding]:
-    selected = list(CHECKS) if names is None else names
+    selected = list(CHECKS) if names is None else list(names)
     if any(name not in CHECKS for name in selected):
         raise ValueError("Unknown check in profile")
     return [CHECKS[name]() for name in selected]

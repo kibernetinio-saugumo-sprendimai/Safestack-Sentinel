@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import sys
 
 from .checks import run_all
@@ -59,16 +60,33 @@ def main(argv=None) -> int:
     if args.command == "audit":
         findings = run_all() + (discover(args.plugins_dir) if args.plugins_dir else [])
         report = build(findings)
-        if args.json:
-            write_json(report, args.json)
-        if args.html:
-            write_html(report, args.html)
-        if args.pdf:
-            write_pdf(report, args.pdf)
-        if args.history:
-            append_history(report, args.history)
+        try:
+            if args.json:
+                write_json(report, args.json)
+            if args.html:
+                write_html(report, args.html)
+            if args.pdf:
+                write_pdf(report, args.pdf)
+            if args.history:
+                append_history(report, args.history)
+        except (OSError, ValueError) as exc:
+            print(f"Audit output failed: {exc}", file=sys.stderr)
+            return 2
         if args.telegram:
-            print("Telegram notification sent" if telegram(report) else "Telegram notification skipped (credentials missing)")
+            has_credentials = bool(os.getenv("SENTINEL_TELEGRAM_BOT_TOKEN") and os.getenv("SENTINEL_TELEGRAM_CHAT_ID"))
+            if not has_credentials:
+                print("Telegram notification skipped (credentials missing)")
+            else:
+                try:
+                    sent = telegram(report)
+                except (OSError, ValueError) as exc:
+                    print(f"Telegram notification failed: {exc}", file=sys.stderr)
+                    return 2
+                if sent:
+                    print("Telegram notification sent")
+                else:
+                    print("Telegram notification failed (non-2xx response)", file=sys.stderr)
+                    return 2
         print(json.dumps(report, indent=2) if not args.json else f"Assessment: {report['assessment']}; score: {report['score']} (report written to {args.json})")
         return 0
     if args.command == "plan":
@@ -77,7 +95,11 @@ def main(argv=None) -> int:
         except ValueError as exc:
             parser.error(str(exc))
         report = build(run_all(profile["checks"]))
-        atomic_write(args.json, (json.dumps(plan(report, profile), indent=2) + "\n").encode("utf-8"))
+        try:
+            atomic_write(args.json, (json.dumps(plan(report, profile), indent=2) + "\n").encode("utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"Plan output failed: {exc}", file=sys.stderr)
+            return 2
         print(f"Read-only plan written to {args.json}")
         return 0
     if args.command == "fix":
@@ -85,15 +107,28 @@ def main(argv=None) -> int:
             print("Only --dry-run is supported; no system changes were made.", file=sys.stderr)
             return 2
         report = build(run_all())
-        atomic_write(args.json, (json.dumps(plan(report), indent=2) + "\n").encode("utf-8"))
+        try:
+            atomic_write(args.json, (json.dumps(plan(report), indent=2) + "\n").encode("utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"Fix plan output failed: {exc}", file=sys.stderr)
+            return 2
         print(f"Dry-run fix plan written to {args.json}")
         return 0
     if args.command == "history":
-        for row in load_history(args.path):
+        try:
+            rows = load_history(args.path)
+        except (OSError, ValueError) as exc:
+            print(f"History read failed: {exc}", file=sys.stderr)
+            return 2
+        for row in rows:
             print(f"{row.get('generated_at', '?')} score={row.get('score', '?')}")
         return 0
     if args.command == "dashboard":
-        serve(args.directory, port=args.port)
+        try:
+            serve(args.directory, port=args.port)
+        except (OSError, ValueError) as exc:
+            print(f"Dashboard failed: {exc}", file=sys.stderr)
+            return 2
         return 0
     if args.command == "keygen":
         try:
@@ -103,7 +138,11 @@ def main(argv=None) -> int:
             return 2
         return 0
     if args.command == "sign":
-        sign_report(args.report, args.signature, args.private_key)
+        try:
+            sign_report(args.report, args.signature, args.private_key)
+        except (OSError, ValueError) as exc:
+            print(f"Signing failed: {exc}", file=sys.stderr)
+            return 2
         return 0
     if args.command == "verify-signature":
         return 0 if verify_signature(args.report, args.signature, args.public_key) else 2

@@ -4,6 +4,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
+BLOCKED_SUFFIXES = frozenset({".pem", ".key"})
+
+
 def _is_safe_dashboard_path(root: Path, path: Path) -> bool:
     root = root.resolve()
     try:
@@ -16,9 +19,13 @@ def _is_safe_dashboard_path(root: Path, path: Path) -> bool:
             return False
     current = root
     for part in relative.parts:
+        if part.startswith("."):
+            return False
         current = current / part
         if current.is_symlink():
             return False
+    if relative.parts and Path(relative.parts[-1]).suffix.lower() in BLOCKED_SUFFIXES:
+        return False
     try:
         path.resolve(strict=False).relative_to(root)
     except ValueError:
@@ -53,6 +60,8 @@ def _open_dashboard_file(root: Path, path: Path):
 
 
 def serve(directory: str, host: str = "127.0.0.1", port: int = 8765) -> None:
+    if not (0 <= port <= 65535):
+        raise ValueError(f"Port must be between 0 and 65535: {port}")
     root = Path(directory).resolve()
     if not root.is_dir():
         raise ValueError(f"Report directory does not exist: {root}")
@@ -69,7 +78,7 @@ def serve(directory: str, host: str = "127.0.0.1", port: int = 8765) -> None:
         def send_head(self):
             path = Path(self.translate_path(self.path))
             if getattr(self, "_sentinel_forbidden", False):
-                self.send_error(403, "Symlink traversal is not allowed")
+                self.send_error(403, "Access to this path is not allowed")
                 return None
             try:
                 stream = _open_dashboard_file(root, path)
@@ -83,10 +92,16 @@ def serve(directory: str, host: str = "127.0.0.1", port: int = 8765) -> None:
                 self.send_error(403, "File cannot be served")
                 return None
             info = os.fstat(stream.fileno())
+            served_path = root / "index.html" if path == root else path
             self.send_response(200)
-            self.send_header("Content-type", self.guess_type(str(path)))
+            self.send_header("Content-type", self.guess_type(str(served_path)))
             self.send_header("Content-Length", str(info.st_size))
             self.send_header("Last-Modified", self.date_time_string(info.st_mtime))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'")
             self.end_headers()
             return stream
 

@@ -74,12 +74,10 @@ and hard-link aliases. A rejected creation leaves the tracked files intact.
 
 ## Built-in profile labels
 
-Available profiles are default, kali-vm, ubuntu-server, raspberry-pi-vpn and
-macos. A plan records the selected profile as metadata; it does not change
-checks or configure a VPN. Profiles are bundled in Python, not external files.
-Inspect status_counts as well as score. Secure SSH global defaults still need
+Available profiles are `default`, `kali-vm`, `ubuntu-server`, `raspberry-pi-vpn`,
+`macos`, and `macos-desktop`. Profiles are bundled in the Python package
+(without depending on external configuration files) and select the checks used
+by `plan --profile NAME`. Both `macos` and `macos-desktop` omit SSH and APT
+checks; a plan never configures a VPN or mutates the host.
+Inspect `status_counts` as well as `score`. Secure SSH global defaults still need
 Match-rule review. Keep private keys outside the dashboard report directory.
-
-Profiles select the checks used by `plan --profile NAME`. Both `macos` and
-`macos-desktop` omit SSH and APT checks. All built-in profiles ship in the Python
-package, without depending on external configuration files.

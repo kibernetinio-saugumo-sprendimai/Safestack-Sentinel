@@ -5,8 +5,14 @@ __pycache__/
 *.html
 
 *.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
 
 .idea/
+.qoder/
 .DS_Store
 
 # Local credentials and sensitive audit artifacts

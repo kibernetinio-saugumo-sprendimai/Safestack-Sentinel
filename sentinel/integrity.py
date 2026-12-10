@@ -1,5 +1,7 @@
+import errno
 import hashlib
 import json
+import os
 import re
 import stat
 from pathlib import Path
@@ -10,22 +12,43 @@ MAX_BASELINE_ENTRIES = 10000
 MAX_DIGEST_BYTES = 1024 * 1024 * 1024
 
 
-def _regular_file(path: Path, max_bytes: int) -> None:
+def _open_regular_file(path: Path, max_bytes: int):
     if path.is_symlink():
         raise ValueError(f"refusing to hash symlink: {path}")
-    info = path.stat()
-    if not stat.S_ISREG(info.st_mode):
-        raise ValueError(f"refusing to hash non-regular file: {path}")
-    if info.st_size > max_bytes:
-        raise ValueError(f"refusing to hash file larger than {max_bytes} bytes: {path}")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError(f"refusing to hash symlink: {path}") from exc
+        raise
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"refusing to hash non-regular file: {path}")
+        if info.st_size > max_bytes:
+            raise ValueError(f"refusing to hash file larger than {max_bytes} bytes: {path}")
+        return os.fdopen(fd, "rb")
+    except Exception:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        raise
 
 
 def digest(path: str, max_bytes: int = MAX_DIGEST_BYTES) -> str:
     target = Path(path)
-    _regular_file(target, max_bytes)
     h = hashlib.sha256()
-    with target.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+    total = 0
+    with _open_regular_file(target, max_bytes) as stream:
+        while True:
+            chunk = stream.read(1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError(f"refusing to hash file larger than {max_bytes} bytes: {target}")
             h.update(chunk)
     return h.hexdigest()
 
@@ -65,8 +88,11 @@ def _validate(data):
 
 def verify(baseline: str):
     baseline_path = Path(baseline)
-    _regular_file(baseline_path, MAX_BASELINE_BYTES)
-    data = json.loads(baseline_path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+    with _open_regular_file(baseline_path, MAX_BASELINE_BYTES) as stream:
+        raw = stream.read(MAX_BASELINE_BYTES + 1)
+    if len(raw) > MAX_BASELINE_BYTES:
+        raise ValueError(f"refusing to hash file larger than {MAX_BASELINE_BYTES} bytes: {baseline_path}")
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
     _validate(data)
     results = []
     for path, expected in data.items():
