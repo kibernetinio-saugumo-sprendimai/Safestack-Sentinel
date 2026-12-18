@@ -1,4 +1,4 @@
-9108c8ed15f2ae25f23780d3d5dc7cd71e8f778af43a53d71952fec81dde0cd9  .github/workflows/ci.yml
+91d98b599d54ad1d5ae5a247e0f1017098b798a300a7a88b26be4efd33777dc2  .github/workflows/ci.yml
 d0004b5103c73644a8695e9757e869018eddb1a39c5ea7dae89eb2cae5ccd3c1  .github/workflows/codeql.yml
 e5ee0fc0ee02ff5ecca855c75308dc3ae1e8f716439a55b80f4198140fb21381  .github/workflows/release.yml
 08582df59c0e22387d3715c9c5e41b5c259d679b4ba643d1285757207042ebff  .github/workflows/security.yml
