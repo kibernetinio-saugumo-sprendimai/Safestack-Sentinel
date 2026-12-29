@@ -1,5 +1,7 @@
 # SafeStack Sentinel
 
+> **Release status:** `RELEASE_CANDIDATE` (`v1.0.0-rc.1`) — features are frozen for final testing and security review. Historical `AUDIT_REPORT*.md` files reflect the `v0.1.0` snapshot and are not a certification of `v1.0.0-rc.1`.
+
 SafeStack Sentinel is a local, read-only security and privacy auditor for
 macOS, Kali Linux, Ubuntu, and Raspberry Pi systems. It checks the host,
 reports evidence, and produces remediation guidance without changing firewall,
@@ -105,5 +107,5 @@ docs/           operational and security documentation
 
 ## License
 
-Released under the MIT License. See [`LICENSE`](LICENSE). SafeStack names and
+Released under the MIT License. See [`LICENSE`](LICENSE), [`SECURITY.md`](SECURITY.md), and [`docs/CHANGELOG.md`](docs/CHANGELOG.md). SafeStack names and
 marks remain the property of their respective owners.

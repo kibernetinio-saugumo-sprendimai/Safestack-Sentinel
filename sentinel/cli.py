@@ -3,6 +3,7 @@ import json
 import os
 import sys
 
+from . import __version__
 from .checks import run_all
 from .integrity import create, verify
 from .report import build, write_html, write_json
@@ -19,6 +20,7 @@ from .safeio import atomic_write
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="safestack-sentinel")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     audit = sub.add_parser("audit", help="Run read-only host checks")
     audit.add_argument("--json")

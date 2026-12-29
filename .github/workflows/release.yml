@@ -6,15 +6,32 @@ permissions:
   contents: write
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: zip -r safestack-sentinel-${GITHUB_REF_NAME}.zip sentinel docs LICENSE README.md pyproject.toml
-      - run: sha256sum safestack-sentinel-${GITHUB_REF_NAME}.zip > SHA256SUMS
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12'
+      - name: Install build and SBOM tools
+        run: python -m pip install --upgrade pip build cyclonedx-bom
+      - name: Install package and run tests
+        run: |
+          python -m pip install -e .
+          python -m unittest discover -v
+          shasum -a 256 -c SHA256SUMS
+      - name: Build distributions and source archive
+        run: |
+          mkdir -p dist
+          python -m build --outdir dist
+          zip -r "dist/safestack-sentinel-${GITHUB_REF_NAME}.zip" sentinel docs scripts LICENSE SECURITY.md README.md RELEASE.md CONTRIBUTING.md pyproject.toml
+      - name: Generate CycloneDX SBOM
+        run: cyclonedx-py environment -o "dist/safestack-sentinel-${GITHUB_REF_NAME}.sbom.json"
+      - name: Generate release checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.release
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: |
-            safestack-sentinel-${{ github.ref_name }}.zip
-            SHA256SUMS
+            dist/*
